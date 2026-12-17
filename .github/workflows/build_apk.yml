@@ -26,23 +26,29 @@ jobs:
 
       - name: Replace Intro Song & Build APK
         run: |
-          if [ -d "booyah_esports_step3/app" ]; then
-            APP_DIR="booyah_esports_step3"
-          else
-            APP_DIR="."
+          # Find the exact directory where Gradle project lives
+          SETTINGS_FILE=$(find . -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Error: Gradle project (settings.gradle) not found!"
+            ls -la
+            exit 1
           fi
 
-          MP3_FILE=$(find . -maxdepth 3 -name "*.mp3" ! -path "*/res/raw/*" | head -n 1)
+          APP_DIR=$(dirname "$SETTINGS_FILE")
+          echo "Project found at: $APP_DIR"
+
+          # Find the uploaded MP3 file anywhere in the repo
+          MP3_FILE=$(find . -maxdepth 4 -name "*.mp3" ! -path "*/res/raw/*" | head -n 1)
           if [ -n "$MP3_FILE" ]; then
             mkdir -p "$APP_DIR/app/src/main/res/raw"
             cp "$MP3_FILE" "$APP_DIR/app/src/main/res/raw/sfx_splash.mp3"
             echo "Copied $MP3_FILE to $APP_DIR/app/src/main/res/raw/sfx_splash.mp3"
           else
             echo "Error: No .mp3 file found in repository!"
-            ls -la
             exit 1
           fi
 
+          # Build the Debug APK
           cd "$APP_DIR"
           gradle assembleDebug
 
