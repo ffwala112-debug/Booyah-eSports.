@@ -24,18 +24,31 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Replace Intro Song
+      - name: Replace Intro Song & Build APK
         run: |
-          mkdir -p booyah_esports_step3/app/src/main/res/raw
-          cp spash_intro_1OPb1V.mp3 booyah_esports_step3/app/src/main/res/raw/sfx_splash.mp3
+          if [ -d "booyah_esports_step3/app" ]; then
+            APP_DIR="booyah_esports_step3"
+          else
+            APP_DIR="."
+          fi
 
-      - name: Build Debug APK
-        working-directory: ./booyah_esports_step3
-        run: gradle assembleDebug
+          MP3_FILE=$(find . -maxdepth 3 -name "*.mp3" ! -path "*/res/raw/*" | head -n 1)
+          if [ -n "$MP3_FILE" ]; then
+            mkdir -p "$APP_DIR/app/src/main/res/raw"
+            cp "$MP3_FILE" "$APP_DIR/app/src/main/res/raw/sfx_splash.mp3"
+            echo "Copied $MP3_FILE to $APP_DIR/app/src/main/res/raw/sfx_splash.mp3"
+          else
+            echo "Error: No .mp3 file found in repository!"
+            ls -la
+            exit 1
+          fi
+
+          cd "$APP_DIR"
+          gradle assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BOOYAH-ESPORTS-APK
-          path: booyah_esports_step3/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
           
