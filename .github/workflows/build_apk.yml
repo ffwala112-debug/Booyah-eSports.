@@ -16,10 +16,10 @@ jobs:
       - name: Auto-Unzip & Apply All Updates
         run: |
           mkdir -p project_src
-          find . -maxdepth 4 -name "*.zip" -exec unzip -o {} -d project_src/ \;
+          find . -maxdepth 4 -name "*.zip" -exec unzip -qo {} -d project_src/ \; || true
           APP_DIR=$(find project_src -type d -name "app" | head -n 1)
           ROOT_DIR=$(dirname "$APP_DIR")
-          cp -rn "$ROOT_DIR"/* .
+          cp -rn "$ROOT_DIR"/* . || true
           
           GS_FILE=$(find . -maxdepth 4 -name "google-services.json" | head -n 1)
           LOGO_FILE=$(find . -maxdepth 4 -name "ic_logo.png" | head -n 1)
