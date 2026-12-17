@@ -226,4 +226,6 @@ jobs:
           }
 
           fun friendlyError(e: Throwable): String = when (e) {
-          
+              is FirebaseNetworkException -> "No internet connection. Please try again."
+              is FirebaseFirestoreException -> when (e.code) {
+              
