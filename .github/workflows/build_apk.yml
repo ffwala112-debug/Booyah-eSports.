@@ -26,10 +26,10 @@ jobs:
           LOGO_FILE=$(find . -maxdepth 4 -name "ic_logo.png" | head -n 1)
           AUDIO_FILE=$(find . -maxdepth 4 -name "*.mp3" | head -n 1)
           
-          cp -f "$GS_FILE" app/google-services.json
+          if [ -n "$GS_FILE" ]; then cp -f "$GS_FILE" app/google-services.json; fi
           mkdir -p app/src/main/res/drawable app/src/main/res/raw
           rm -f app/src/main/res/drawable/ic_logo.*
-          cp -f "$LOGO_FILE" app/src/main/res/drawable/ic_logo.png
+          if [ -n "$LOGO_FILE" ]; then cp -f "$LOGO_FILE" app/src/main/res/drawable/ic_logo.png; fi
           if [ -n "$AUDIO_FILE" ]; then cp -f "$AUDIO_FILE" app/src/main/res/raw/sfx_splash.mp3; fi
           
           find app/src -name "SoundManager.kt" -exec sed -i 's/ToneGenerator\.TONE_DTMF_POUND/ToneGenerator.TONE_DTMF_P/g' {} +
@@ -84,4 +84,4 @@ jobs:
           name: BOOYAH-ESPORTS-v1.0
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-
+          
