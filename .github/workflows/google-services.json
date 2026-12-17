@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "907616954407",
+    "project_id": "booyah-esports-aeeea",
+    "storage_bucket": "booyah-esports-aeeea.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:907616954407:android:3f5d85d43482b2b55f8602",
+        "android_client_info": {
+          "package_name": "com.booyahesports.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAx4rBkZ3cJmbXZiMPz9nblwvVjOXzbOzM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
