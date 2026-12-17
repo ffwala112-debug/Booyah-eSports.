@@ -40,153 +40,55 @@ jobs:
           find app/src -name "SoundManager.kt" -exec sed -i 's/ToneGenerator\.TONE_DTMF_POUND/ToneGenerator.TONE_DTMF_P/g' {} +
           find app/src -name "SoundManager.kt" -exec sed -i 's/TONE_DTMF_POUND/ToneGenerator.TONE_DTMF_P/g' {} +
 
-          python3 - << 'EOF'
-          # 1. Update SplashScreen.kt
+          python3 -c '
           sp_path = "app/src/main/java/com/booyahesports/app/ui/screens/SplashScreen.kt"
           sp = open(sp_path, "r", encoding="utf-8").read()
-          old_sp = 'letterSpacing = 2.sp\n            )'
-          new_sp = old_sp + '\n            Spacer(Modifier.height(6.dp))\n            Text(text = "Chl a kuch Winnings krte h", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)'
+          old_sp = "letterSpacing = 2.sp\n            )"
+          new_sp = old_sp + "\n            Spacer(Modifier.height(6.dp))\n            Text(text = \"Chl a kuch Winnings krte h\", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)"
           if "Chl a kuch Winnings krte h" not in sp:
               open(sp_path, "w", encoding="utf-8").write(sp.replace(old_sp, new_sp, 1))
+          '
 
-          # 2. Update MainViewModel.kt
+          python3 -c '
+          import re
           vm_path = "app/src/main/java/com/booyahesports/app/viewmodel/MainViewModel.kt"
           s = open(vm_path, "r", encoding="utf-8").read()
+          s = re.sub(r"import com\.google\.firebase\.functions\..*\n", "", s)
+          s = re.sub(r"import com\.google\.firebase\.storage\..*\n", "", s)
+          imp = "import com.google.firebase.firestore.FieldValue\nimport kotlin.random.Random\nimport android.util.Base64\n"
+          s = s.replace("import com.google.firebase.firestore.FirebaseFirestore\n", "import com.google.firebase.firestore.FirebaseFirestore\n" + imp)
+          s = re.sub(r"is FirebaseFunctionsException ->.*?is StorageException -> \"Upload failed\. Check your connection and try again\.\"", "is IOException -> \"Upload failed. Check your image and try again.\"", s, flags=re.DOTALL)
+          s = re.sub(r"@Suppress\(\"UNCHECKED_CAST\"\)\s*private suspend fun callFunction.*?emptyMap\(\)\s*\}", "", s, flags=re.DOTALL)
+          s = re.sub(r"val ref = FirebaseStorage\.getInstance\(\).*?val url = ref\.downloadUrl\.await\(\)\.toString\(\)", "val url = \"data:image/jpeg;base64,\" + Base64.encodeToString(bytes, Base64.NO_WRAP)", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\s*\"joinMatch\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); val mRef = db.collection(\"matches\").document(matchId); db.runTransaction { t -> val uSnap = t.get(uRef); val mSnap = t.get(mRef); val fee = mSnap.getDouble(\"entryFee\") ?: 0.0; val dep = uSnap.getDouble(\"depositBalance\") ?: 0.0; val bon = uSnap.getDouble(\"bonusBalance\") ?: 0.0; val b = computeEntryBreakdown(fee, bon, gameConfig.maxBonusUsagePercent); check(dep + 0.005 >= b.depositPart) { \"Need ${formatRupee(b.depositPart)} Deposit Cash.\" }; t.update(uRef, mapOf(\"depositBalance\" to round2(dep - b.depositPart), \"bonusBalance\" to round2(bon - b.bonusPart), \"matchesPlayed\" to FieldValue.increment(1))); t.update(mRef, mapOf(\"joinedSpots\" to FieldValue.increment(1), \"joinedUids\" to FieldValue.arrayUnion(uid))) }.await()", s, flags=re.DOTALL)
+          s = re.sub(r"val data = callFunction\(\"claimDailySpin\".*?server response\.\"\)", "val uid = requireUid(); val rw = listOf(1.0, 2.0, 3.0, 4.0, 5.0)[Random.nextInt(5)]; FirebaseFirestore.getInstance().collection(\"users\").document(uid).update(mapOf(\"bonusBalance\" to FieldValue.increment(rw), \"lastSpinTimestamp\" to System.currentTimeMillis())).await(); rw", s, flags=re.DOTALL)
+          s = re.sub(r"val data = callFunction\(\"claimWatchReward\".*?gameConfig\.watchRewardAmount", "val uid = requireUid(); val rw = gameConfig.watchRewardAmount; FirebaseFirestore.getInstance().collection(\"users\").document(uid).update(mapOf(\"bonusBalance\" to FieldValue.increment(rw), \"lastWatchTimestamp\" to System.currentTimeMillis())).await(); SoundManager.playCoinCredit(); rw", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\"createLudoChallenge\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); db.runTransaction { t -> val uSnap = t.get(uRef); val dep = uSnap.getDouble(\"depositBalance\") ?: 0.0; check(dep + 0.005 >= amount) { \"Not enough Deposit Cash.\" }; t.update(uRef, \"depositBalance\", round2(dep - amount)); val cRef = db.collection(\"ludo_challenges\").document(); t.set(cRef, mapOf(\"id\" to cRef.id, \"creatorUid\" to uid, \"creatorName\" to (uSnap.getString(\"name\") ?: \"Player\"), \"entryFee\" to amount, \"prizePool\" to round2(amount * 1.8), \"roomCode\" to roomCode.trim(), \"status\" to Status.OPEN, \"createdAt\" to System.currentTimeMillis())) }.await()", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\"acceptLudoChallenge\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); val cRef = db.collection(\"ludo_challenges\").document(challengeId); db.runTransaction { t -> val uSnap = t.get(uRef); val cSnap = t.get(cRef); val dep = uSnap.getDouble(\"depositBalance\") ?: 0.0; val fee = cSnap.getDouble(\"entryFee\") ?: 0.0; check(cSnap.getString(\"status\") == Status.OPEN && dep + 0.005 >= fee) { \"Cannot accept challenge.\" }; t.update(uRef, \"depositBalance\", round2(dep - fee)); t.update(cRef, mapOf(\"opponentUid\" to uid, \"opponentName\" to (uSnap.getString(\"name\") ?: \"Player\"), \"status\" to Status.PLAYING)) }.await()", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\"cancelLudoChallenge\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); val cRef = db.collection(\"ludo_challenges\").document(challengeId); db.runTransaction { t -> val cSnap = t.get(cRef); val fee = cSnap.getDouble(\"entryFee\") ?: 0.0; t.update(cRef, \"status\", Status.CANCELLED); t.update(uRef, \"depositBalance\", FieldValue.increment(fee)) }.await()", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\"buyLuckyDrawTicket\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); val dRef = db.collection(\"lucky_draws\").document(drawId); db.runTransaction { t -> val uSnap = t.get(uRef); val dSnap = t.get(dRef); val dep = uSnap.getDouble(\"depositBalance\") ?: 0.0; val fee = dSnap.getDouble(\"entryFee\") ?: 0.0; check(dSnap.getString(\"status\") == Status.OPEN && dep + 0.005 >= fee) { \"Cannot buy ticket.\" }; t.update(uRef, \"depositBalance\", round2(dep - fee)); t.update(dRef, mapOf(\"soldTickets\" to FieldValue.increment(1), \"participants\" to FieldValue.arrayUnion(uid))) }.await()", s, flags=re.DOTALL)
+          s = re.sub(r"callFunction\(\s*\"requestWithdrawal\".*?\)\.await\(\)", "val uid = requireUid(); val db = FirebaseFirestore.getInstance(); val uRef = db.collection(\"users\").document(uid); db.runTransaction { t -> val uSnap = t.get(uRef); val win = uSnap.getDouble(\"winningBalance\") ?: 0.0; check(win + 0.005 >= amount) { \"Insufficient Winning Cash.\" }; t.update(uRef, \"winningBalance\", round2(win - amount)); t.set(db.collection(\"withdrawal_requests\").document(), mapOf(\"uid\" to uid, \"userName\" to (uSnap.getString(\"name\") ?: \"Player\"), \"amount\" to amount, \"method\" to method, \"accountDetails\" to details, \"status\" to Status.PENDING, \"createdAt\" to System.currentTimeMillis())) }.await()", s, flags=re.DOTALL)
+          open(vm_path, "w", encoding="utf-8").write(s)
+          '
 
-          s = s.replace(
-              "import com.google.firebase.functions.FirebaseFunctions\nimport com.google.firebase.functions.FirebaseFunctionsException",
-              "import com.google.firebase.firestore.FieldValue\nimport kotlin.random.Random"
-          )
-          s = s.replace(
-              "import com.google.firebase.storage.FirebaseStorage\nimport com.google.firebase.storage.StorageException\nimport com.google.firebase.storage.StorageMetadata",
-              "import android.util.Base64"
-          )
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-          old_err = """    is FirebaseFunctionsException -> when (e.code) {
-        FirebaseFunctionsException.Code.UNAUTHENTICATED -> "Session expired. Please log in again."
-        FirebaseFunctionsException.Code.NOT_FOUND ->
-            "Service not found. The required Cloud Function may not be deployed."
-        FirebaseFunctionsException.Code.UNAVAILABLE,
-        FirebaseFunctionsException.Code.DEADLINE_EXCEEDED -> "Network problem. Please try again."
-        FirebaseFunctionsException.Code.FAILED_PRECONDITION,
-        FirebaseFunctionsException.Code.INVALID_ARGUMENT,
-        FirebaseFunctionsException.Code.ALREADY_EXISTS,
-        FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED,
-        FirebaseFunctionsException.Code.PERMISSION_DENIED ->
-            e.message?.takeIf { it.isNotBlank() } ?: "Request was rejected."
-        else -> "Something went wrong. Please try again."
-    }
-    is StorageException -> "Upload failed. Check your connection and try again.\""""
-          s = s.replace(old_err, '    is IOException -> "Upload failed. Check your image and try again."')
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-          old_cf = """    @Suppress("UNCHECKED_CAST")
-    private suspend fun callFunction(name: String, data: Map<String, Any?>): Map<String, Any?> {
-        val result = FirebaseFunctions.getInstance().getHttpsCallable(name).call(data).await()
-        return (result.data as? Map<String, Any?>) ?: emptyMap()
-    }"""
-          s = s.replace(old_cf, "")
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
 
-          old_upload = """        val ref = FirebaseStorage.getInstance().reference.child("deposit_screenshots/$uid/$timestamp.jpg")
-        ref.putBytes(bytes, StorageMetadata.Builder().setContentType("image/jpeg").build()).await()
-        val url = ref.downloadUrl.await().toString()"""
-          s = s.replace(old_upload, '        val url = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)')
-
-          old_join = """        callFunction(
-            "joinMatch",
-            mapOf("matchId" to matchId, "inGameName" to ign, "inGameUid" to igUid)
-        )"""
-          new_join = """        val uid = requireUid()
-        val db = FirebaseFirestore.getInstance()
-        val uRef = db.collection("users").document(uid)
-        val mRef = db.collection("matches").document(matchId)
-        db.runTransaction { t ->
-            val uSnap = t.get(uRef)
-            val mSnap = t.get(mRef)
-            val fee = mSnap.getDouble("entryFee") ?: 0.0
-            val dep = uSnap.getDouble("depositBalance") ?: 0.0
-            val bon = uSnap.getDouble("bonusBalance") ?: 0.0
-            val b = computeEntryBreakdown(fee, bon, gameConfig.maxBonusUsagePercent)
-            check(dep + 0.005 >= b.depositPart) { "Need ${formatRupee(b.depositPart)} Deposit Cash." }
-            t.update(uRef, mapOf(
-                "depositBalance" to round2(dep - b.depositPart),
-                "bonusBalance" to round2(bon - b.bonusPart),
-                "matchesPlayed" to FieldValue.increment(1)
-            ))
-            t.update(mRef, mapOf(
-                "joinedSpots" to FieldValue.increment(1),
-                "joinedUids" to FieldValue.arrayUnion(uid)
-            ))
-        }.await()"""
-          s = s.replace(old_join, new_join)
-
-          old_spin = """            val data = callFunction("claimDailySpin", emptyMap())
-            (data["reward"] as? Number)?.toDouble()
-                ?: throw IllegalStateException("Spin reward missing from server response.")"""
-          new_spin = """            val uid = requireUid()
-            val rw = listOf(1.0, 2.0, 3.0, 4.0, 5.0)[Random.nextInt(5)]
-            FirebaseFirestore.getInstance().collection("users").document(uid)
-                .update(mapOf("bonusBalance" to FieldValue.increment(rw), "lastSpinTimestamp" to System.currentTimeMillis()))
-                .await()
-            rw"""
-          s = s.replace(old_spin, new_spin)
-
-          old_watch = """            val data = callFunction("claimWatchReward", emptyMap())
-            SoundManager.playCoinCredit()
-            (data["reward"] as? Number)?.toDouble() ?: gameConfig.watchRewardAmount"""
-          new_watch = """            val uid = requireUid()
-            val rw = gameConfig.watchRewardAmount
-            FirebaseFirestore.getInstance().collection("users").document(uid)
-                .update(mapOf("bonusBalance" to FieldValue.increment(rw), "lastWatchTimestamp" to System.currentTimeMillis()))
-                .await()
-            SoundManager.playCoinCredit()
-            rw"""
-          s = s.replace(old_watch, new_watch)
-
-          old_ludo_create = '        callFunction("createLudoChallenge", mapOf("amount" to amount, "roomCode" to roomCode.trim()))'
-          new_ludo_create = """        val uid = requireUid()
-        val db = FirebaseFirestore.getInstance()
-        val uRef = db.collection("users").document(uid)
-        db.runTransaction { t ->
-            val uSnap = t.get(uRef)
-            val dep = uSnap.getDouble("depositBalance") ?: 0.0
-            check(dep + 0.005 >= amount) { "Not enough Deposit Cash." }
-            t.update(uRef, "depositBalance", round2(dep - amount))
-            val cRef = db.collection("ludo_challenges").document()
-            t.set(cRef, mapOf(
-                "id" to cRef.id,
-                "creatorUid" to uid,
-                "creatorName" to (uSnap.getString("name") ?: "Player"),
-                "entryFee" to amount,
-                "prizePool" to round2(amount * 1.8),
-                "roomCode" to roomCode.trim(),
-                "status" to Status.OPEN,
-                "createdAt" to System.currentTimeMillis()
-            ))
-        }.await()"""
-          s = s.replace(old_ludo_create, new_ludo_create)
-
-          old_ludo_accept = '            callFunction("acceptLudoChallenge", mapOf("challengeId" to challengeId))'
-          new_ludo_accept = """            val uid = requireUid()
-            val db = FirebaseFirestore.getInstance()
-            val uRef = db.collection("users").document(uid)
-            val cRef = db.collection("ludo_challenges").document(challengeId)
-            db.runTransaction { t ->
-                val uSnap = t.get(uRef)
-                val cSnap = t.get(cRef)
-                val dep = uSnap.getDouble("depositBalance") ?: 0.0
-                val fee = cSnap.getDouble("entryFee") ?: 0.0
-                check(cSnap.getString("status") == Status.OPEN && dep + 0.005 >= fee) { "Cannot accept challenge." }
-                t.update(uRef, "depositBalance", round2(dep - fee))
-                t.update(cRef, mapOf(
-                    "opponentUid" to uid,
-                    "opponentName" to (uSnap.getString("name") ?: "Player"),
-                    "status" to Status.PLAYING
-                ))
-            }.await()"""
-          s = s.replace(old_ludo_accept, new_ludo_accept)
-
-          old_ludo_cancel = '            callFunction("cancelLudoChallenge", mapOf("challengeId" to challengeId))'
-          new_ludo_cancel = """            val uid = requireUid()
-            val db = FirebaseFirestore.getInstance()
-            val uRef = db.collection("users").document(uid)
-            
+      - name: Upload BOOYAH ESPORTS APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOOYAH-ESPORTS-v1.0
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          
